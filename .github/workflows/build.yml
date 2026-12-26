@@ -1,0 +1,41 @@
+name: Build Cola VPN
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      FORGE: 1.20.1-47.3.0
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Download Forge MDK
+        run: |
+          curl -fL -o "$RUNNER_TEMP/mdk.zip" "https://maven.minecraftforge.net/net/minecraftforge/forge/$FORGE/forge-$FORGE-mdk.zip"
+          unzip -q "$RUNNER_TEMP/mdk.zip" -d "$RUNNER_TEMP/mdk"
+
+      - name: Unpack mod ZIP
+        run: |
+          ZIP=$(ls colavpn*.zip | head -n 1)
+          rm -rf "$RUNNER_TEMP/mdk/src"
+          unzip -q "$ZIP" -d "$RUNNER_TEMP/mdk"
+          sed -i 's/^mod_id=.*/mod_id=colavpn/' "$RUNNER_TEMP/mdk/gradle.properties"
+
+      - name: Build
+        working-directory: ${{ runner.temp }}/mdk
+        run: |
+          chmod +x gradlew
+          ./gradlew build --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: colavpn-jar
+          path: ${{ runner.temp }}/mdk/build/libs/*.jar
